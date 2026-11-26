@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# TypeScript incremental build cache
+*.tsbuildinfo
+
+# Logs & OS files
+logs/
+*.log
+npm-debug.log*
+.DS_Store
+.env
+.env.*
+!.env.example
