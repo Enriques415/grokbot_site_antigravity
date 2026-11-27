@@ -110,13 +110,19 @@ export function App() {
     window.history.replaceState({}, '', url.toString());
   }, [activeBotId]);
 
+  const focusSearchAndScroll = () => {
+    directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      searchInputRef.current?.focus({ preventScroll: true });
+    }, 120);
+  };
+
   // Keyboard shortcut Cmd/Ctrl + K for search
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        searchInputRef.current?.focus();
-        searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        focusSearchAndScroll();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -129,15 +135,31 @@ export function App() {
       if (selectedCategory !== 'all' && bot.category !== selectedCategory) return false;
       if (selectedRunMode !== 'all' && bot.runMode !== selectedRunMode) return false;
       if (!q) return true;
+      const cat = categoryMap.get(bot.category);
       return (
         bot.id.toLowerCase().includes(q) ||
         bot.name.toLowerCase().includes(q) ||
         bot.summary.toLowerCase().includes(q) ||
         bot.prompt.toLowerCase().includes(q) ||
-        (bot.author && bot.author.toLowerCase().includes(q))
+        (bot.author && bot.author.toLowerCase().includes(q)) ||
+        (cat && (cat.name.toLowerCase().includes(q) || cat.subtitle.toLowerCase().includes(q)))
       );
     });
-  }, [bots, searchQuery, selectedCategory, selectedRunMode]);
+  }, [bots, searchQuery, selectedCategory, selectedRunMode, categoryMap]);
+
+  const filteredDevBots = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return DEVELOPER_BOTS;
+    if (selectedCategory !== 'all' || selectedRunMode !== 'all') return [];
+    return DEVELOPER_BOTS.filter(
+      (dev) =>
+        dev.id.toLowerCase().includes(q) ||
+        dev.name.toLowerCase().includes(q) ||
+        dev.tag.toLowerCase().includes(q) ||
+        dev.summary.toLowerCase().includes(q) ||
+        dev.prompt.toLowerCase().includes(q)
+    );
+  }, [searchQuery, selectedCategory, selectedRunMode]);
 
   const activeBot = useMemo(
     () => (activeBotId ? bots.find((b) => b.id === activeBotId) || null : null),
@@ -241,10 +263,7 @@ export function App() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                searchInputRef.current?.focus();
-                searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }}
+              onClick={focusSearchAndScroll}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               title="搜索 (⌘K)"
             >
@@ -589,7 +608,21 @@ export function App() {
               ref={searchInputRef}
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchQuery(val);
+                if (val.trim()) {
+                  const mainEl = directoryRef.current?.nextElementSibling;
+                  if (mainEl && mainEl.getBoundingClientRect().top < 150) {
+                    directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  directoryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
               placeholder="搜一下：周报、发票、小红书、闲鱼、钩子、MCP……（⌘K）"
               className="w-full rounded-full border border-slate-200 bg-white py-2.5 pr-20 pl-10 text-sm text-slate-900 shadow-xs outline-none transition focus:border-slate-900"
             />
@@ -663,9 +696,13 @@ export function App() {
           </div>
 
           {hasActiveFilter && (
-            <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>
-                共找到 <strong className="text-slate-900">{filteredBots.length}</strong> 个匹配的 Bot
+                共找到{' '}
+                <strong className="text-slate-900">
+                  {filteredBots.length + (searchQuery.trim() ? filteredDevBots.length : 0)}
+                </strong>{' '}
+                个匹配的 Bot
               </span>
               <button
                 type="button"
@@ -685,24 +722,40 @@ export function App() {
 
       {/* ================= MAIN BOT DIRECTORY ================= */}
       <main className="mx-auto max-w-6xl space-y-12 px-4 py-10 sm:px-6">
-        {filteredBots.length === 0 ? (
+        {filteredBots.length === 0 && (!searchQuery.trim() || filteredDevBots.length === 0) ? (
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center">
             <div className="text-3xl">🔍</div>
             <h3 className="mt-3 text-base font-bold text-slate-900">没有找到匹配的 Bot</h3>
             <p className="mt-1 text-xs text-slate-500">
-              试试换个关键词，或者直接在右上角「投稿 Bot」创建一个自己专属的。
+              {selectedCategory !== 'all' || selectedRunMode !== 'all'
+                ? '当前启用了岗位或运行方式筛选，试试切回「全部」再搜。'
+                : '试试换个关键词，或者直接在右上角「投稿 Bot」创建一个自己专属的。'}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCategory('all');
-                setSelectedRunMode('all');
-                setSearchQuery('');
-              }}
-              className="mt-4 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
-            >
-              查看全部 {bots.length} 个 Bot
-            </button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {(selectedCategory !== 'all' || selectedRunMode !== 'all') && searchQuery.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setSelectedRunMode('all');
+                  }}
+                  className="rounded-full bg-sky-700 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-600"
+                >
+                  在全部分类中搜索「{searchQuery.trim()}」
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setSelectedRunMode('all');
+                  setSearchQuery('');
+                }}
+                className="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+              >
+                查看全部 {bots.length} 个 Bot
+              </button>
+            </div>
           </div>
         ) : (
           CATEGORIES.map((cat) => {
@@ -835,18 +888,19 @@ export function App() {
         </section>
 
         {/* ================= DEVELOPER APPENDIX D01-D06 ================= */}
-        <section id="dev-appendix" className="scroll-mt-24 pt-2">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900">
-              附录：写代码的朋友看这里（D01 – D06）
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              面向研发同学的日常工程提效 Prompt，展开即用、一键复制
-            </p>
-          </div>
+        {filteredDevBots.length > 0 && (
+          <section id="dev-appendix" className="scroll-mt-24 pt-2">
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900">
+                附录：写代码的朋友看这里（D01 – D06）
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                面向研发同学的日常工程提效 Prompt，展开即用、一键复制
+              </p>
+            </div>
 
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {DEVELOPER_BOTS.map((dev) => {
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {filteredDevBots.map((dev) => {
               const isCopied = copiedDevId === dev.id;
               return (
                 <div
@@ -899,6 +953,7 @@ export function App() {
             })}
           </div>
         </section>
+        )}
 
         {/* ================= BOTTOM PROMO CARDS ================= */}
         <section className="grid gap-4 md:grid-cols-2">

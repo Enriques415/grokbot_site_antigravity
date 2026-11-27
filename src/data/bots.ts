@@ -906,6 +906,29 @@ export const INITIAL_BOTS: BotItem[] = [
     notes: ['简单润色或日常问答不必调用推理模型，会明显增加等待时间。'],
   },
   {
+    id: 'K03',
+    name: 'MCP 工具连接助手',
+    category: 'compute',
+    runMode: 'integration',
+    difficulty: 2,
+    quotaCost: '极低',
+    summary: '在 Claude、Cursor 等客户端里快速生成或排查 MCP Server（Model Context Protocol）配置 JSON 与本地命令路径。',
+    badge: '精选',
+    copies: 910,
+    views: 3890,
+    isFeatured: true,
+    prep: ['确认你要接入的 MCP 服务包名或本地脚本路径（{{MCP 服务名}}）'],
+    prompt: `你是 MCP（Model Context Protocol）配置排障专家。
+我要在 {{客户端，如 Cursor / Claude Desktop}} 中接入 MCP 服务「{{MCP 服务名}}」。
+请帮我：
+1. 生成标准可直接粘贴的 \`mcpServers\` JSON 配置片段；
+2. 检查环境变量、Node/Python 绝对路径与常见权限问题；
+3. 如果启动报错，根据我贴给你的 stderr 日志给出 1 分钟定位方案。`,
+    manualSteps: ['点击页面顶部或横幅里的「MCP」按钮，可直接复制 BotTown 的现成 MCP 配置。'],
+    verification: ['在客户端里重启 MCP 后能看到工具列表正常加载且无连接超时报错即可。'],
+    notes: ['Token 或 API Key 请放在配置块的 env 字段中，切勿提交到公开仓库。'],
+  },
+  {
     id: 'K09',
     name: 'Nano Banana 生图接入 Bot',
     category: 'compute',
